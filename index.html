@@ -1,12 +1,41 @@
 <!doctype html>
 <html lang="id">
 <head>
-    <meta charset="utf-8">
-    <meta http-equiv="refresh" content="0; url=./">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Membuka NUMERA…</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NUMERA – Pecahan Senilai</title>
+<meta name="description" content="Media pembelajaran matematika interaktif: Pecahan Senilai untuk kelas IV SD/MI">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/visual-compat.css">
 </head>
 <body>
-    <p>Membuka aplikasi NUMERA. Jika halaman tidak berpindah, <a href="./">buka aplikasi</a>.</p>
+<header id="hdr"></header>
+<main id="main" tabindex="-1"></main>
+<footer class="foot"><div class="wrap"><span>NUMERA · MEDIA BELAJAR MASA KINI</span><a href="#/beranda">Kembali ke beranda ↑</a></div></footer>
+<div id="toasts" aria-live="polite"></div>
+<div id="modal-root"></div>
+<canvas id="confetti" aria-hidden="true"></canvas>
+
+<!-- Urutan penting: tanpa ES module agar bisa dibuka langsung (file://) -->
+<script src="js/core.js"></script>
+<script src="js/data.js"></script>
+<script src="js/security.js"></script>
+<script src="js/export.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/views/home.js"></script>
+<script src="js/views/story.js"></script>
+<script src="js/views/media.js"></script>
+<script src="js/views/materi.js"></script>
+<script src="js/views/belajar.js"></script>
+<script src="js/views/video.js"></script>
+<script src="js/views/hitung.js"></script>
+<script src="js/views/quiz.js"></script>
+<script src="js/views/history.js"></script>
+<script src="js/views/auth.js"></script>
+<script src="js/views/admin.js"></script>
+<script src="js/app.js"></script>
 </body>
 </html>
