@@ -1,0 +1,3 @@
+api/*.php
+api/router.php
+api/config.local.php

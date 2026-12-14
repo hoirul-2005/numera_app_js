@@ -65,7 +65,11 @@
     current() {
       const s = readS(SKEY);
       if (!s) return null;
-      if (Date.now() - s.last > IDLE_MS) { sessionStorage.removeItem(SKEY); return null; }
+      if (Date.now() - s.last > IDLE_MS) {
+        sessionStorage.removeItem(SKEY);
+        sessionStorage.removeItem('numera.sharedResultsAdminKey');
+        return null;
+      }
       const u = (N.db.get('users', []) || []).find((x) => x.id === s.userId);
       if (!u) { sessionStorage.removeItem(SKEY); return null; }
       s.last = Date.now(); sessionStorage.setItem(SKEY, JSON.stringify(s));
@@ -73,7 +77,7 @@
     },
     _start(u) { sessionStorage.setItem(SKEY, JSON.stringify({ token: randHex(24), userId: u.id, last: Date.now() })); sessionStorage.removeItem(MKEY); },
     isGuru() { const u = this.current(); return !!u && N.isAdminRole(u.role); },
-    logout() { N.audit('logout'); sessionStorage.removeItem(SKEY); sessionStorage.removeItem(MKEY); },
+    logout() { N.audit('logout'); sessionStorage.removeItem(SKEY); sessionStorage.removeItem(MKEY); sessionStorage.removeItem('numera.sharedResultsAdminKey'); },
 
     async login(username, pw) {
       const uname = String(username || '').trim().toLowerCase();

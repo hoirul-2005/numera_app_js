@@ -6,10 +6,41 @@
   let tab = 'ringkasan', soalFilter = 'semua';
 
   /* ---------- data rekap ---------- */
+  let sharedHistory = [];
+  let sharedState = 'idle', sharedError = '';
   const historyData = () => {
     const history = N.db.get('history', []);
-    return Array.isArray(history) ? history.filter((entry) => entry && typeof entry === 'object') : [];
+    const combined = new Map((Array.isArray(history) ? history : [])
+      .filter((entry) => entry && typeof entry === 'object')
+      .map((entry) => [String(entry.id), entry]));
+    sharedHistory.forEach((entry) => combined.set(String(entry.id), { ...entry, _shared: true }));
+    return Array.from(combined.values()).sort((a, b) => Number(b.t) - Number(a.t));
   };
+  function sharedAccessPanel() {
+    const connected = !!N.results.adminKey();
+    const status = sharedError ? `<p class="err" role="alert">${N.esc(sharedError)}</p>` : '';
+    if (connected) {
+      return `<section class="info shared-results-access"><b>Server nilai bersama</b><p>${sharedState === 'loading' ? 'Sedang memuat dan menyelaraskan hasil…' : sharedState === 'connected' ? `${sharedHistory.length} hasil dari server telah dimuat.` : 'Kunci admin tersimpan sementara untuk sesi browser ini.'}</p>${status}<div class="row"><button type="button" class="btn btn-sm btn-b" data-server-refresh>🔄 Muat ulang server</button><button type="button" class="btn btn-sm" data-server-disconnect>Putuskan sesi server</button></div></section>`;
+    }
+    return `<section class="card shared-results-access"><h4>Hubungkan rekap ke server bersama</h4><p>Masukkan kunci admin server dari <code>api/config.local.php</code>. Kunci ini berbeda dari login guru dan hanya disimpan sementara di sesi browser.</p>${status}<form data-server-connect class="row"><label for="shared-admin-key">Kunci admin server</label><input id="shared-admin-key" name="adminKey" type="password" autocomplete="current-password" required maxlength="200"><button class="btn btn-g" type="submit">Hubungkan &amp; muat hasil</button></form></section>`;
+  }
+
+  async function refreshShared(key) {
+    sharedState = 'loading'; sharedError = '';
+    if (rootEl && rootEl.isConnected) draw();
+    try {
+      await N.results.sync(N.db.get('history', []));
+      sharedHistory = await N.results.list(key);
+      N.results.setAdminKey(key);
+      sharedState = 'connected';
+    } catch (error) {
+      sharedHistory = [];
+      sharedError = error.message;
+      sharedState = 'error';
+      if (error.message.includes('Kunci admin server')) N.results.clearAdminKey();
+    }
+    if (rootEl && rootEl.isConnected) draw();
+  }
   const historyKind = (entry) => {
     const type = String(entry.type || '').trim().toLowerCase();
     if (type === 'evaluasi') return 'Evaluasi';
@@ -62,7 +93,7 @@
       const stat = (n, l, c) => `<div class="card ${c} stat"><b>${n}</b>${l}</div>`;
       return `<div class="row between" style="margin-bottom:12px"><h3>Ringkasan</h3><button type="button" class="btn btn-g" data-add-admin>➕ Tambah Admin/Guru</button></div>
       <div class="grid g4">${stat(students, 'Siswa terdaftar', 'y')}${stat(admins, 'Admin/Guru', 'b')}${stat(N.db.get('questions', []).length, 'Total soal', 'b')}${stat(N.db.get('files', []).length, 'File & video', 'g')}${stat(ev.length, 'Evaluasi dikerjakan', 'o')}${stat(avg, 'Rata-rata nilai evaluasi', 'y')}</div>
-      <div class="info" style="margin-top:16px">Riwayat kuis dan evaluasi dapat dilihat oleh semua akun admin/guru pada browser ini. Data tersimpan di peramban ini (localStorage &amp; IndexedDB); untuk berbagi antar perangkat dibutuhkan backend server.</div>`;
+      <div class="info" style="margin-top:16px">Hasil baru dikirim ke server bersama. Buka tab Rekap Nilai atau Riwayat Kuis dan hubungkan dengan kunci admin server untuk melihat hasil dari semua perangkat.</div>`;
     },
     menu() {
       return `<div class="row between"><div><h3>🧭 Kelola Menu Navigasi</h3><p>Kelola tombol tambahan yang tampil di menu atas untuk semua pengunjung.</p></div><div class="row"><button class="btn btn-g" type="button" data-menu-add>➕ Tambah Menu</button><button class="btn" type="button" data-menu-reset>↩️ Kembalikan ke Bawaan</button></div></div>
@@ -104,7 +135,7 @@
     nilai() {
       const rows = recap();
       const latihan = practiceHistory();
-      return `<div class="row between" style="margin-bottom:12px"><h3>Rekapitulasi Nilai Evaluasi</h3>${N.exp.buttons()}</div>
+      return `${sharedAccessPanel()}<div class="row between" style="margin-bottom:12px"><h3>Rekapitulasi Nilai Evaluasi</h3>${N.exp.buttons()}</div>
         <div class="tw"><table><thead><tr><th>Nama</th><th>Username</th><th>Jml</th><th>Terakhir</th><th>Tertinggi</th><th>Rata-rata</th><th>Status</th><th>Terakhir mengerjakan</th></tr></thead><tbody>
         ${rows.map((r) => `<tr><td>${N.esc(r.s.name)}</td><td>${N.esc(r.s.username)}</td><td>${r.n}</td><td>${r.last ? r.last.score : '-'}</td><td>${r.best ?? '-'}</td><td>${r.avg ?? '-'}</td><td>${r.last ? `<span class="pill ${r.last.status === 'Tuntas' ? 'ok' : 'no'}">${r.last.status}</span>` : '<span class="muted">Belum mengerjakan</span>'}</td><td>${r.last ? N.fmtDate(r.last.t) : '-'}</td></tr>`).join('') || '<tr><td colspan="8">Belum ada siswa.</td></tr>'}</tbody></table></div>
         <p class="muted">KKM: ${N.KKM}. Hasil Evaluasi siswa tanpa akun juga ditampilkan dengan username “tanpa-akun”. Hanya hasil Evaluasi yang masuk ke rekap ini.</p>
@@ -113,7 +144,7 @@
         </section>`;
     },
     riwayat() {
-      return `<div class="row between" style="margin-bottom:12px"><h3>Riwayat Kuis Semua Siswa</h3>${N.exp.buttons()}</div>${N.hist.table(N.db.get('history', []), true)}`;
+      return `${sharedAccessPanel()}<div class="row between" style="margin-bottom:12px"><h3>Riwayat Kuis Semua Siswa</h3>${N.exp.buttons()}</div>${N.hist.table(historyData(), true)}`;
     },
     audit() {
       const a = N.db.get('audit', []).slice(0, 100);
@@ -449,6 +480,31 @@
     N.$('#apanel', rootEl).innerHTML = panels[tab]();
     N.$$('.tab', rootEl).forEach((t) => { const active = t.dataset.tab === tab; t.classList.toggle('on', active); t.setAttribute('aria-selected', String(active)); });
     const p = N.$('#apanel', rootEl);
+    const serverForm = N.$('[data-server-connect]', p);
+    if (serverForm) serverForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      refreshShared(serverForm.elements.adminKey.value.trim());
+    });
+    const serverRefresh = N.$('[data-server-refresh]', p);
+    if (serverRefresh) serverRefresh.addEventListener('click', () => refreshShared(N.results.adminKey()));
+    const serverDisconnect = N.$('[data-server-disconnect]', p);
+    if (serverDisconnect) serverDisconnect.addEventListener('click', () => {
+      N.results.clearAdminKey(); sharedHistory = []; sharedState = 'idle'; sharedError = ''; draw();
+    });
+    if (tab === 'riwayat') {
+      N.$$('[data-del]', p).forEach((button) => button.addEventListener('click', async () => {
+        if (!(await N.confirm('Hapus riwayat ini dari server bersama? Tindakan tidak bisa dibatalkan.'))) return;
+        try {
+          await N.results.remove(button.dataset.del);
+          N.hist.remove(button.dataset.del, N.auth.current());
+          sharedHistory = sharedHistory.filter((entry) => !N.sameId(entry.id, button.dataset.del));
+          N.toast('Riwayat dihapus dari server bersama.'); draw();
+        } catch (error) {
+          console.error(error);
+          N.toast('Riwayat tidak dapat dihapus dari server: ' + error.message, 'bad');
+        }
+      }));
+    }
     const forms = { materi: formMateri, media: formMedia, soal: formSoal };
     const src = { materi: 'materi', media: 'files', soal: 'questions' }[tab];
     const find = (id) => N.db.get(src, []).find((x) => x.id === id);
@@ -470,7 +526,7 @@
     if (tab === 'materi' || tab === 'media' || tab === 'soal') N.$$('[data-del]', p).forEach((b) => b.addEventListener('click', () => remove(b.dataset.del)));
     N.$$('[data-sf]', p).forEach((b) => b.addEventListener('click', () => { soalFilter = b.dataset.sf; draw(); }));
     if (tab === 'nilai') N.exp.bind(p, 'rekap-nilai-siswa', 'Rekapitulasi Nilai Evaluasi NUMERA', recapRows);
-    if (tab === 'riwayat') { N.exp.bind(p, 'riwayat-kuis-semua', 'Riwayat Kuis Semua Siswa – NUMERA', () => N.hist.rows(N.db.get('history', []), true)); N.hist.bindDelete(p, draw); }
+    if (tab === 'riwayat') N.exp.bind(p, 'riwayat-kuis-semua', 'Riwayat Kuis Semua Siswa – NUMERA', () => N.hist.rows(historyData(), true));
     if (tab === 'konfigurasi') {
       N.$('#learning-config-form', p).addEventListener('submit', (event) => {
         event.preventDefault();
@@ -512,8 +568,12 @@
     },
     mount(root) {
       rootEl = root;
-      N.$$('.tab', root).forEach((t) => t.addEventListener('click', () => { tab = t.dataset.tab; draw(); }));
+      N.$$('.tab', root).forEach((t) => t.addEventListener('click', () => {
+        tab = t.dataset.tab; draw();
+        if ((tab === 'nilai' || tab === 'riwayat') && N.results.adminKey()) refreshShared(N.results.adminKey());
+      }));
       draw();
+      if ((tab === 'nilai' || tab === 'riwayat') && N.results.adminKey()) refreshShared(N.results.adminKey());
     }
   };
 })();

@@ -123,12 +123,22 @@
       N.$('#nx', box).classList.remove('hidden'); N.$('#nx', box).focus();
     }
 
-    function finish() {
+    async function finish() {
       const total = qs.length, score = Math.round((right / total) * 100), pass = score >= N.KKM;
+      let saveMessage = '';
       if (!user || user.role === 'siswa') {
         const h = N.db.get('history', []);
-        h.unshift({ id: N.uid(), userId: user ? user.id : 'guest', username: user ? user.username : 'tanpa-akun', name: user ? user.name : studentName, type: cfg.label, correct: right, total, score, status: pass ? 'Tuntas' : 'Belum Tuntas', t: Date.now() });
+        const result = { id: N.uid(), userId: user ? user.id : 'guest', username: user ? user.username : 'tanpa-akun', name: user ? user.name : studentName, type: cfg.label, correct: right, total, score, kkm: N.KKM, status: pass ? 'Tuntas' : 'Belum Tuntas', t: Date.now() };
+        h.unshift(result);
         N.db.set('history', h);
+        try {
+          await N.results.submit(result);
+          saveMessage = '✅ Hasil tersimpan di perangkat ini dan server bersama.';
+        } catch (error) {
+          console.error(error);
+          saveMessage = '⚠️ Hasil tersimpan di perangkat ini, tetapi belum terkirim ke server bersama.';
+          N.toast('Nilai tersimpan di perangkat ini, tetapi gagal dikirim ke server bersama: ' + error.message, 'bad');
+        }
       }
       pass ? (N.sfx.win(), N.confetti(220)) : N.sfx.click();
       box.className = 'card qcard center';
@@ -137,7 +147,7 @@
         ${studentName ? `<p class="student-result-name">Nama siswa: <b>${N.esc(studentName)}</b></p>` : ''}
         <p style="font-size:1.25rem">Benar <b>${right}</b> dari <b>${total}</b> soal · <span class="pill ${pass ? 'ok' : 'no'}">${pass ? 'Tuntas' : 'Belum Tuntas'}</span></p>
         <p class="muted">Nilai = (${right} ÷ ${total}) × 100</p>
-        ${user && N.isAdminRole(user.role) ? '<p class="muted">Mode pratinjau admin: hasil tidak disimpan.</p>' : '<p class="muted">✅ Hasil tersimpan di Riwayat pada perangkat ini.</p>'}
+        ${user && N.isAdminRole(user.role) ? '<p class="muted">Mode pratinjau admin: hasil tidak disimpan.</p>' : `<p class="muted">${saveMessage}</p>`}
         <div class="row" style="justify-content:center"><button class="btn btn-y" id="again">🔁 Ulangi</button>${!user || user.role === 'siswa' ? '<a class="btn btn-b" href="#/riwayat">📜 Lihat Riwayat</a>' : ''}<a class="btn" href="#/materi">📘 Belajar Lagi</a></div>`;
       N.$('#again', box).addEventListener('click', () => run(box, kind, studentName));
     }
