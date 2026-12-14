@@ -6,6 +6,7 @@
     render() {
       const config = N.learningConfig();
       const theme = config.themes[0];
+      const guide = N.usageGuideSteps();
       const features = [
         ['#/cerita', theme.icon, `Cerita ${theme.name}`, `Rani dan Budi berbagi ${theme.plural || theme.name.toLowerCase()}`, 'k1'],
         ['#/materi', '📘', `Materi ${config.subjectName}`, 'Lihat contoh dan belajar langkah demi langkah', 'k2'],
@@ -51,8 +52,8 @@
         </div>
       </div></section>
       <div class="wave w-sky" aria-hidden="true"><svg viewBox="0 0 1440 48" preserveAspectRatio="none"><path d="M0,18 C180,50 320,0 520,18 C760,46 920,4 1120,18 C1280,34 1360,3 1440,18 L1440,48 L0,48Z"/></svg></div>
-      <section class="section steps-band"><div class="wrap"><div class="section-head"><h2>Mulai Belajar dalam 3 Langkah</h2><p>Siapkan dirimu, lalu mulai petualangan matematika!</p></div>
-        <ol class="steps"><li><h3>Pilih kegiatan</h3><p>Buka cerita atau materi yang ingin kamu pelajari.</p></li><li><h3>Amati pecahan</h3><p>Ikuti contoh dan bandingkan bagian-bagiannya.</p></li><li><h3>Coba sendiri</h3><p>Latihan soal dan rayakan setiap kemajuanmu.</p></li></ol>
+      <section class="section steps-band"><div class="wrap"><div class="section-head"><h2>🧭 Alur / Petunjuk Penggunaan</h2><p>Ikuti langkah belajar yang sudah disiapkan oleh guru.</p></div>
+        <ol class="steps">${guide.map((step, index) => `<li><h3>Langkah ${index + 1}</h3><p>${N.esc(step)}</p></li>`).join('')}</ol>
       </div></section>
       <div class="wave w-grape" aria-hidden="true"><svg viewBox="0 0 1440 48" preserveAspectRatio="none"><path d="M0,20 C180,55 320,0 520,20 C760,48 920,4 1120,20 C1280,34 1360,4 1440,18 L1440,48 L0,48Z"/></svg></div>
       <section class="cta"><div class="wrap"><div><h2>Siap untuk Petualangan Pecahan?</h2><p>Belajar, bermain, dan temukan bahwa matematika bisa menyenangkan.</p><a class="btn white" href="#/cerita">Mulai Petualangan ✨</a></div>

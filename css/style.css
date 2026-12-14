@@ -336,7 +336,7 @@ a { color: inherit; }
     var(--sky);
 }
 .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 32px; counter-reset: step; list-style: none; margin: 0; padding: 0; }
-.steps li { display: grid; gap: 12px; justify-items: start; min-width: 0; }
+.steps li { --c: #a27bff; --c2: #7a47f5; display: grid; gap: 12px; justify-items: start; min-width: 0; }
 .steps li::before {
   counter-increment: step; content: counter(step);
   width: 64px; height: 64px; border-radius: 50%;

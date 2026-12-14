@@ -15,7 +15,9 @@
   N.KKM = 75; // Kriteria Ketuntasan Minimal
   N.EVAL_COUNT = 5;
   const LEARNING_DEFAULTS = {
-    appName: 'NUMERA', mediaLabel: 'Media Belajar', homeSlogan: 'Jelajahi pecahan senilai lewat cerita, permainan, dan kegiatan interaktif bersama NUMERA.', subjectName: 'Matematika', gradeName: 'Kelas IV', kkm: 75, evalCount: 5,
+    appName: 'NUMERA', mediaLabel: 'Media Belajar', homeSlogan: 'Jelajahi pecahan senilai lewat cerita, permainan, dan kegiatan interaktif bersama NUMERA.',
+    usageGuide: 'Pelajari materi atau tonton video pembelajaran.\nKerjakan Ayo Berlatih untuk mencoba soal.\nKerjakan Evaluasi untuk melihat hasil belajar.\nMasukkan nama sebelum mulai jika belum login.',
+    subjectName: 'Matematika', gradeName: 'Kelas IV', kkm: 75, evalCount: 5,
     themes: [
       { id: 'Pizza', name: 'Pizza', icon: '🍕', plural: 'pizza', title: 'Berbagi Pizza' },
       { id: 'Balon', name: 'Balon', icon: '🎈', plural: 'balon', title: 'Berbagi Balon' },
@@ -55,6 +57,7 @@
       themes: Array.isArray(saved.themes) && saved.themes.length ? saved.themes : LEARNING_DEFAULTS.themes,
       operations: Array.isArray(saved.operations) && saved.operations.length ? saved.operations : LEARNING_DEFAULTS.operations };
   };
+  N.usageGuideSteps = () => String(N.learningConfig().usageGuide || '').split(/\r?\n/).map((step) => step.trim().replace(/^\d+[.)]\s*/, '')).filter(Boolean);
   N.storyContent = () => ({ ...N.storyDefaults, ...N.db.get('storyContent', {}) });
   N.storyLibrary = () => {
     const saved = N.db.get('storyLibrary', null);

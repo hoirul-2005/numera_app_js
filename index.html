@@ -18,6 +18,8 @@
 <div id="toasts" aria-live="polite"></div>
 <div id="modal-root"></div>
 <canvas id="confetti" aria-hidden="true"></canvas>
+<audio id="background-music" src="backsound/nastelbom-kids-background-music-647421.mp3" loop preload="none"></audio>
+<button id="music-toggle" class="music-toggle" type="button" aria-label="Putar musik latar" aria-pressed="false" title="Putar musik latar">🎵 Putar Musik</button>
 
 <!-- Urutan penting: tanpa ES module agar bisa dibuka langsung (file://) -->
 <script src="js/core.js"></script>
@@ -25,6 +27,7 @@
 <script src="js/security.js"></script>
 <script src="js/export.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/music.js"></script>
 <script src="js/views/home.js"></script>
 <script src="js/views/story.js"></script>
 <script src="js/views/media.js"></script>

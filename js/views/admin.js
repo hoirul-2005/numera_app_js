@@ -2,21 +2,54 @@
 (function () {
   'use strict';
   const N = window.NUMERA;
-  const TABS = [['ringkasan', '📊 Ringkasan'], ['konfigurasi', '🎨 Tema & Kelas'], ['materi', '📘 Materi'], ['media', '🎬 File & Video'], ['soal', '❓ Bank Soal'], ['nilai', '🏅 Rekap Nilai'], ['riwayat', '📜 Riwayat Kuis'], ['audit', '🛡️ Audit Log']];
+  const TABS = [['ringkasan', '📊 Ringkasan'], ['menu', '🧭 Kelola Menu'], ['konfigurasi', '🎨 Tema & Kelas'], ['materi', '📘 Materi'], ['media', '🎬 File & Video'], ['soal', '❓ Bank Soal'], ['nilai', '🏅 Rekap Nilai'], ['riwayat', '📜 Riwayat Kuis'], ['audit', '🛡️ Audit Log']];
   let tab = 'ringkasan', soalFilter = 'semua';
 
   /* ---------- data rekap ---------- */
+  const historyData = () => {
+    const history = N.db.get('history', []);
+    return Array.isArray(history) ? history.filter((entry) => entry && typeof entry === 'object') : [];
+  };
+  const historyKind = (entry) => {
+    const type = String(entry.type || '').trim().toLowerCase();
+    if (type === 'evaluasi') return 'Evaluasi';
+    if (type === 'latihan' || type === 'ayo berlatih') return 'Latihan';
+    return '';
+  };
+
   function recap() {
-    const students = N.db.get('users', []).filter((u) => u.role === 'siswa');
-    const hist = N.db.get('history', []).filter((h) => h.type === 'Evaluasi');
-    return students.map((s) => {
-      const hs = hist.filter((h) => h.userId === s.id).sort((a, b) => b.t - a.t);
-      const sc = hs.map((h) => h.score);
-      return { s, n: hs.length, last: hs[0], best: sc.length ? Math.max(...sc) : null, avg: sc.length ? Math.round(sc.reduce((a, b) => a + b, 0) / sc.length) : null };
+    const students = N.db.get('users', []).filter((user) => user.role === 'siswa');
+    const usersById = new Map(students.map((student) => [String(student.id), student]));
+    const usersByName = new Map(students.map((student) => [String(student.username || '').toLowerCase(), student]).filter(([username]) => username));
+    const grouped = new Map(students.map((student) => [String(student.id), { s: student, attempts: [] }]));
+
+    historyData().filter((entry) => historyKind(entry) === 'Evaluasi').forEach((entry) => {
+      const userId = String(entry.userId || '');
+      const username = String(entry.username || '').trim().toLowerCase();
+      const student = (userId && userId !== 'guest' ? usersById.get(userId) : null) || (username ? usersByName.get(username) : null);
+      const key = student ? String(student.id) : userId && userId !== 'guest'
+        ? `id:${userId}`
+        : `guest:${username}:${String(entry.name || '').trim().toLowerCase()}`;
+      if (!grouped.has(key)) {
+        grouped.set(key, {
+          s: { name: String(entry.name || 'Siswa'), username: String(entry.username || 'tanpa-akun') },
+          attempts: []
+        });
+      }
+      grouped.get(key).attempts.push(entry);
+    });
+
+    return Array.from(grouped.values()).map(({ s, attempts }) => {
+      attempts.sort((a, b) => Number(b.t) - Number(a.t));
+      const scores = attempts.map((entry) => Number(entry.score)).filter(Number.isFinite);
+      return { s, n: attempts.length, last: attempts[0], best: scores.length ? Math.max(...scores) : null, avg: scores.length ? Math.round(scores.reduce((sum, score) => sum + score, 0) / scores.length) : null };
     });
   }
   const recapRows = () => [['Nama', 'Username', 'Jumlah Evaluasi', 'Nilai Terakhir', 'Nilai Tertinggi', 'Rata-rata', 'Status', 'Terakhir Mengerjakan']]
-    .concat(recap().filter((r) => r.n).map((r) => [r.s.name, r.s.username, r.n, r.last.score, r.best, r.avg, r.last.status, N.fmtDate(r.last.t)]));
+    .concat(recap().filter((row) => row.n).map((row) => [row.s.name, row.s.username, row.n, row.last.score, row.best, row.avg, row.last.status, N.fmtDate(row.last.t)]));
+  const practiceHistory = () => historyData().filter((entry) => historyKind(entry) === 'Latihan')
+    .sort((a, b) => Number(b.t) - Number(a.t))
+    .map((entry) => ({ ...entry, type: 'Latihan' }));
 
   /* ---------- panel ---------- */
   const panels = {
@@ -24,12 +57,17 @@
       const users = N.db.get('users', []);
       const students = users.filter((u) => u.role === 'siswa').length;
       const admins = users.filter((u) => N.isAdminRole(u.role)).length;
-      const hist = N.db.get('history', []), ev = hist.filter((h) => h.type === 'Evaluasi');
+      const ev = historyData().filter((entry) => historyKind(entry) === 'Evaluasi');
       const avg = ev.length ? Math.round(ev.reduce((a, h) => a + h.score, 0) / ev.length) : '-';
       const stat = (n, l, c) => `<div class="card ${c} stat"><b>${n}</b>${l}</div>`;
       return `<div class="row between" style="margin-bottom:12px"><h3>Ringkasan</h3><button type="button" class="btn btn-g" data-add-admin>➕ Tambah Admin/Guru</button></div>
       <div class="grid g4">${stat(students, 'Siswa terdaftar', 'y')}${stat(admins, 'Admin/Guru', 'b')}${stat(N.db.get('questions', []).length, 'Total soal', 'b')}${stat(N.db.get('files', []).length, 'File & video', 'g')}${stat(ev.length, 'Evaluasi dikerjakan', 'o')}${stat(avg, 'Rata-rata nilai evaluasi', 'y')}</div>
-      <div class="info" style="margin-top:16px">Semua data disimpan di peramban ini (localStorage & IndexedDB). Untuk berbagi data antar perangkat dibutuhkan backend server.</div>`;
+      <div class="info" style="margin-top:16px">Riwayat kuis dan evaluasi dapat dilihat oleh semua akun admin/guru pada browser ini. Data tersimpan di peramban ini (localStorage &amp; IndexedDB); untuk berbagi antar perangkat dibutuhkan backend server.</div>`;
+    },
+    menu() {
+      return `<div class="row between"><div><h3>🧭 Kelola Menu Navigasi</h3><p>Kelola tombol tambahan yang tampil di menu atas untuk semua pengunjung.</p></div><div class="row"><button class="btn btn-g" type="button" data-menu-add>➕ Tambah Menu</button><button class="btn" type="button" data-menu-reset>↩️ Kembalikan ke Bawaan</button></div></div>
+        <div class="info">Menu bawaan seperti Beranda, Admin, dan Keluar tetap tersedia dan tidak dapat dihapus. Tujuan halaman admin tetap memerlukan login admin/guru.</div>
+        <div id="custom-menu-list" class="custom-menu-list" aria-live="polite"></div>`;
     },
     konfigurasi() {
       const c = N.learningConfig();
@@ -39,6 +77,7 @@
         <form id="learning-config-form" class="learning-config-form">
           <div class="learning-config-grid"><label>Nama aplikasi di bar atas<input name="appName" required maxlength="40" value="${N.esc(c.appName)}"></label><label>Tulisan “Media Belajar”<input name="mediaLabel" required maxlength="40" value="${N.esc(c.mediaLabel)}"></label><label>Nama pelajaran<input name="subjectName" required maxlength="60" value="${N.esc(c.subjectName)}"></label><label>Kelas/tingkat<input name="gradeName" required maxlength="40" value="${N.esc(c.gradeName)}"></label><label>Nilai batas tuntas<input name="kkm" type="number" min="0" max="100" required value="${Number(c.kkm)}"></label><label>Jumlah soal evaluasi<input name="evalCount" type="number" min="1" max="100" required value="${Number(c.evalCount)}"></label></div>
           <label for="config-home-slogan">Slogan / kalimat pembuka beranda<small>Kalimat ini tampil di bawah judul utama pada halaman Beranda.</small></label><textarea id="config-home-slogan" name="homeSlogan" rows="3" maxlength="180" required>${N.esc(c.homeSlogan)}</textarea>
+          <label for="config-usage-guide">Alur / petunjuk penggunaan<small>Tulis satu langkah pada setiap baris. Petunjuk akan tampil di Beranda, Ayo Berlatih, dan Evaluasi.</small></label><textarea id="config-usage-guide" name="usageGuide" rows="5" maxlength="1000" required>${N.esc(c.usageGuide)}</textarea>
           <label for="config-themes">Tema gambar (satu tema per baris)<small>Format: ID | Nama | Emoji | Nama benda | Judul cerita. Contoh: Kebun | Kebun | 🌻 | bunga | Berbagi Bunga</small></label><textarea id="config-themes" name="themes" rows="5" required>${N.esc(themes)}</textarea>
           <label for="config-operations">Contoh operasi berhitung (satu operasi per baris)<small>Format: ID | Nama | Tanda | Emoji | Angka pertama | Angka kedua | Cerita. ID tetap: tambah, kurang, kali, bagi.</small></label><textarea id="config-operations" name="operations" rows="5" required>${N.esc(operations)}</textarea>
           <div id="config-error" aria-live="polite"></div><button class="btn btn-g" type="submit">💾 Simpan Pengaturan</button>
@@ -64,10 +103,14 @@
     },
     nilai() {
       const rows = recap();
+      const latihan = practiceHistory();
       return `<div class="row between" style="margin-bottom:12px"><h3>Rekapitulasi Nilai Evaluasi</h3>${N.exp.buttons()}</div>
         <div class="tw"><table><thead><tr><th>Nama</th><th>Username</th><th>Jml</th><th>Terakhir</th><th>Tertinggi</th><th>Rata-rata</th><th>Status</th><th>Terakhir mengerjakan</th></tr></thead><tbody>
         ${rows.map((r) => `<tr><td>${N.esc(r.s.name)}</td><td>${N.esc(r.s.username)}</td><td>${r.n}</td><td>${r.last ? r.last.score : '-'}</td><td>${r.best ?? '-'}</td><td>${r.avg ?? '-'}</td><td>${r.last ? `<span class="pill ${r.last.status === 'Tuntas' ? 'ok' : 'no'}">${r.last.status}</span>` : '<span class="muted">Belum mengerjakan</span>'}</td><td>${r.last ? N.fmtDate(r.last.t) : '-'}</td></tr>`).join('') || '<tr><td colspan="8">Belum ada siswa.</td></tr>'}</tbody></table></div>
-        <p class="muted">KKM: ${N.KKM}. Hanya siswa yang telah menyelesaikan evaluasi yang ikut diekspor.</p>`;
+        <p class="muted">KKM: ${N.KKM}. Hasil Evaluasi siswa tanpa akun juga ditampilkan dengan username “tanpa-akun”. Hanya hasil Evaluasi yang masuk ke rekap ini.</p>
+        <section class="admin-practice-results"><div class="row between" style="margin-bottom:12px"><h3>Hasil Latihan</h3><span class="pill">Jenis: Latihan · ${latihan.length} pengerjaan</span></div>
+          ${latihan.length ? N.hist.table(latihan, true, false) : '<p class="muted">Belum ada hasil Latihan.</p>'}
+        </section>`;
     },
     riwayat() {
       return `<div class="row between" style="margin-bottom:12px"><h3>Riwayat Kuis Semua Siswa</h3>${N.exp.buttons()}</div>${N.hist.table(N.db.get('history', []), true)}`;
@@ -244,6 +287,149 @@
     });
   };
 
+  const formMenu = (item) => {
+    if (!N.auth.isGuru()) { N.toast('Hanya admin/guru yang dapat mengelola menu.', 'bad'); return; }
+    const m = N.modal(`<h3>${item ? 'Edit' : 'Tambah'} Tombol Menu</h3><form id="menu-form" class="admin-modal-form">
+      <label for="menu-icon">Ikon emoji</label><input id="menu-icon" required maxlength="8" placeholder="Contoh: 🌟">
+      <label for="menu-name">Nama tombol</label><input id="menu-name" required maxlength="40" placeholder="Contoh: Kegiatan Tambahan">
+      <label for="menu-target-type">Jenis tujuan</label><select id="menu-target-type"><option value="page">Halaman di website</option><option value="external">Link luar (HTTPS)</option></select>
+      <div id="menu-page-wrap"><label for="menu-page">Pilih halaman</label><select id="menu-page"></select></div>
+      <div id="menu-url-wrap" class="hidden"><label for="menu-url">Alamat HTTPS</label><input id="menu-url" type="url" placeholder="https://contoh.com"></div>
+      <div id="menu-error" aria-live="polite"></div>
+      <div class="row end"><button type="button" class="btn" data-menu-cancel>Batal</button><button class="btn btn-g">Simpan Menu</button></div>
+    </form>`);
+    const q = (selector) => N.$(selector, m.el);
+    const pageSelect = q('#menu-page');
+    N.menuPageTargets().forEach(({ value, label }) => {
+      const option = document.createElement('option');
+      option.value = value;
+      option.textContent = label;
+      pageSelect.append(option);
+    });
+    q('#menu-icon').value = item ? item.icon : '';
+    q('#menu-name').value = item ? item.name : '';
+    const typeSelect = q('#menu-target-type');
+    if (item && item.target.startsWith('#/')) pageSelect.value = item.target.slice(2);
+    else if (item) {
+      typeSelect.value = 'external';
+      q('#menu-url').value = item.target;
+    }
+    const updateTargetFields = () => {
+      const external = typeSelect.value === 'external';
+      q('#menu-page-wrap').classList.toggle('hidden', external);
+      q('#menu-url-wrap').classList.toggle('hidden', !external);
+    };
+    typeSelect.addEventListener('change', updateTargetFields);
+    updateTargetFields();
+    N.$('[data-menu-cancel]', m.el).addEventListener('click', m.close);
+    q('#menu-form').addEventListener('submit', (event) => {
+      event.preventDefault();
+      if (!N.auth.isGuru()) { q('#menu-error').textContent = 'Sesi admin/guru tidak tersedia.'; return; }
+      const icon = q('#menu-icon').value.trim(), name = q('#menu-name').value.trim();
+      const target = typeSelect.value === 'page' ? `#/${pageSelect.value}` : q('#menu-url').value.trim();
+      const error = q('#menu-error');
+      if (!icon || [...icon].length > 8 || !name || name.length > 40) { error.textContent = 'Isi ikon emoji dan nama tombol (maksimal 40 karakter).'; return; }
+      if (typeSelect.value === 'external') {
+        try {
+          const url = new URL(target);
+          if (url.protocol !== 'https:' || !url.host || url.username || url.password) throw new Error('URL harus menggunakan HTTPS tanpa username/password.');
+        } catch (ex) { error.textContent = ex.message || 'Masukkan URL HTTPS yang valid.'; return; }
+      }
+      if (!N.validMenuTarget(target)) { error.textContent = 'Pilih tujuan halaman yang tersedia atau URL HTTPS yang valid.'; return; }
+      const menus = N.customMenus();
+      if (item) {
+        const saved = menus.find((entry) => entry.id === item.id);
+        if (!saved) { error.textContent = 'Menu tidak ditemukan. Muat ulang halaman dan coba lagi.'; return; }
+        Object.assign(saved, { icon, name, target });
+      } else menus.push({ id: N.uid(), icon, name, target, hidden: false });
+      if (!N.db.set('customMenus', menus)) { error.textContent = 'Menu gagal disimpan. Periksa ruang penyimpanan browser.'; return; }
+      N.audit(item ? 'edit_menu_navigasi' : 'tambah_menu_navigasi', name);
+      m.close(); N.toast('Menu berhasil disimpan.'); draw();
+      N.render();
+    });
+  };
+
+  function bindMenuManager(panel) {
+    if (!N.auth.isGuru()) return;
+    const list = N.$('#custom-menu-list', panel);
+    const menus = N.customMenus();
+    if (!menus.length) {
+      const empty = document.createElement('p');
+      empty.className = 'muted';
+      empty.textContent = 'Belum ada tombol menu tambahan.';
+      list.append(empty);
+    }
+    menus.forEach((item, index) => {
+      const row = document.createElement('article');
+      row.className = 'custom-menu-row';
+      const details = document.createElement('div');
+      details.className = 'custom-menu-details';
+      const title = document.createElement('strong');
+      title.textContent = `${item.icon} ${item.name}`;
+      const destination = document.createElement('small');
+      const page = item.target.startsWith('#/') && N.menuPageTargets().find((entry) => `#/${entry.value}` === item.target);
+      destination.textContent = page ? `Halaman: ${page.label}` : item.target;
+      const status = document.createElement('span');
+      status.className = `pill ${item.hidden ? 'no' : 'ok'}`;
+      status.textContent = item.hidden ? 'Disembunyikan' : 'Ditampilkan';
+      details.append(title, destination, status);
+      const actions = document.createElement('div');
+      actions.className = 'custom-menu-actions';
+      const actionButton = (label, className, action, disabled = false) => {
+        const button = document.createElement('button');
+        button.type = 'button'; button.className = `btn btn-sm ${className}`.trim(); button.textContent = label; button.disabled = disabled;
+        button.addEventListener('click', action);
+        actions.append(button);
+      };
+      actionButton('↑', '', () => moveMenu(item.id, -1), index === 0);
+      actionButton('↓', '', () => moveMenu(item.id, 1), index === menus.length - 1);
+      actionButton('Edit', 'btn-b', () => formMenu(item));
+      actionButton(item.hidden ? 'Tampilkan' : 'Sembunyikan', '', () => setMenuHidden(item.id, !item.hidden));
+      actionButton('Hapus', 'btn-r', () => deleteMenu(item.id));
+      row.append(details, actions);
+      list.append(row);
+    });
+    N.$('[data-menu-add]', panel).addEventListener('click', () => formMenu(null));
+    N.$('[data-menu-reset]', panel).addEventListener('click', resetMenus);
+  }
+
+  function saveMenuList(menus, auditAction, detail) {
+    if (!N.auth.isGuru()) { N.toast('Hanya admin/guru yang dapat mengelola menu.', 'bad'); return false; }
+    if (!N.db.set('customMenus', menus)) { N.toast('Menu gagal disimpan. Periksa ruang penyimpanan browser.', 'bad'); return false; }
+    N.audit(auditAction, detail);
+    N.toast('Pengaturan menu berhasil disimpan.');
+    draw(); N.render();
+    return true;
+  }
+
+  function moveMenu(id, offset) {
+    const menus = N.customMenus(), index = menus.findIndex((item) => item.id === id), target = index + offset;
+    if (index < 0 || target < 0 || target >= menus.length) return;
+    [menus[index], menus[target]] = [menus[target], menus[index]];
+    saveMenuList(menus, 'urut_menu_navigasi', `${id}: ${index + 1} → ${target + 1}`);
+  }
+
+  function setMenuHidden(id, hidden) {
+    const menus = N.customMenus(), item = menus.find((entry) => entry.id === id);
+    if (!item) return;
+    item.hidden = hidden;
+    saveMenuList(menus, hidden ? 'sembunyikan_menu_navigasi' : 'tampilkan_menu_navigasi', item.name);
+  }
+
+  async function deleteMenu(id) {
+    const menus = N.customMenus(), item = menus.find((entry) => entry.id === id);
+    if (!item || !N.auth.isGuru()) return;
+    if (!(await N.confirm(`Hapus tombol menu "${item.name}"? Tindakan ini tidak bisa dibatalkan.`))) return;
+    saveMenuList(menus.filter((entry) => entry.id !== id), 'hapus_menu_navigasi', item.name);
+  }
+
+  async function resetMenus() {
+    if (!N.auth.isGuru()) { N.toast('Hanya admin/guru yang dapat mengelola menu.', 'bad'); return; }
+    if (!N.customMenus().length) { N.toast('Menu sudah menggunakan pengaturan bawaan.'); return; }
+    if (!(await N.confirm('Hapus semua tombol tambahan dan kembalikan menu ke bawaan?'))) return;
+    saveMenuList([], 'reset_menu_navigasi', 'Kembalikan ke bawaan');
+  }
+
   /* ---------- hapus ---------- */
   async function remove(id) {
     if (!(await N.confirm('Hapus data ini? Tindakan tidak bisa dibatalkan.'))) return;
@@ -268,6 +454,7 @@
     const find = (id) => N.db.get(src, []).find((x) => x.id === id);
     const add = N.$('[data-add]', p); if (add) add.addEventListener('click', () => forms[tab]());
     const addAdmin = N.$('[data-add-admin]', p); if (addAdmin) addAdmin.addEventListener('click', () => formAdmin());
+    if (tab === 'menu') bindMenuManager(p);
     const addStory = N.$('[data-add-story]', p); if (addStory) addStory.addEventListener('click', () => formCerita());
     N.$$('[data-story-edit]', p).forEach((button) => button.addEventListener('click', () => formCerita(N.storyLibrary().find((story) => N.sameId(story.id, button.dataset.storyEdit)))));
     N.$$('[data-story-del]', p).forEach((button) => button.addEventListener('click', async () => {
@@ -310,8 +497,8 @@
             if (id === 'bagi' && (!second || first % second !== 0)) throw new Error('Untuk contoh pembagian, angka kedua harus lebih dari 0 dan hasilnya bilangan bulat.');
             return { id, label, sign, icon, a: first, b: second, story };
           });
-          const config = { ...N.learningConfig(), appName: form.elements.appName.value.trim(), mediaLabel: form.elements.mediaLabel.value.trim(), homeSlogan: form.elements.homeSlogan.value.trim(), subjectName: form.elements.subjectName.value.trim(), gradeName: form.elements.gradeName.value.trim(), kkm: Number(form.elements.kkm.value), evalCount: Number(form.elements.evalCount.value), themes, operations };
-          if (!config.appName || !config.mediaLabel || !config.homeSlogan || !config.subjectName || !config.gradeName || !themes.length || config.kkm < 0 || config.kkm > 100 || config.evalCount < 1 || config.evalCount > 100) throw new Error('Lengkapi semua pengaturan dengan nilai yang sesuai.');
+          const config = { ...N.learningConfig(), appName: form.elements.appName.value.trim(), mediaLabel: form.elements.mediaLabel.value.trim(), homeSlogan: form.elements.homeSlogan.value.trim(), usageGuide: form.elements.usageGuide.value.trim(), subjectName: form.elements.subjectName.value.trim(), gradeName: form.elements.gradeName.value.trim(), kkm: Number(form.elements.kkm.value), evalCount: Number(form.elements.evalCount.value), themes, operations };
+          if (!config.appName || !config.mediaLabel || !config.homeSlogan || !config.usageGuide || !config.subjectName || !config.gradeName || !themes.length || config.kkm < 0 || config.kkm > 100 || config.evalCount < 1 || config.evalCount > 100) throw new Error('Lengkapi semua pengaturan dengan nilai yang sesuai.');
           N.db.set('learningConfig', config); N.applyLearningConfig(); N.audit('ubah_pengaturan_belajar', `${config.gradeName}, ${themes.length} tema`);
           N.toast('Pengaturan tema, kelas, dan materi belajar berhasil disimpan.'); N.render();
         } catch (error) { err.innerHTML = `<div class="err">${N.esc(error.message)}</div>`; }
