@@ -6,11 +6,6 @@ Media pembelajaran matematika interaktif untuk siswa kelas IV SD/MI. HTML5 + CSS
 1. Ekstrak ZIP, lalu **klik dua kali `index.html`** (atau buka lewat server statis apa pun, mis. `python3 -m http.server`).
 2. Butuh internet hanya untuk font Google (Fredoka/Nunito) dan video YouTube; selain itu berjalan offline.
 
-## Akun demo (hapus/ubah pada penggunaan nyata)
-| Peran | Username | Password | Catatan |
-|-------|----------|----------|---------|
-| Siswa | `siswa`  | `Siswa#123` | Siswa baru juga bisa mendaftar sendiri |
-| Guru  | `guru`   | `Guru#2026` | Wajib verifikasi 2 langkah (MFA). Pada mode demo, kode 6 digit ditampilkan di layar |
 
 ## Fitur
 - **Beranda, Cerita "Ayo, Berbagi Pizza!"** (pertanyaan pemantik + pop-up kesimpulan), **Materi** (arsiran 1/2, 2/4, 3/6 + pizza interaktif), **Cara Menghitung** (simulasi bertahap, pembilang kuning, penyebut biru, panah animasi).
